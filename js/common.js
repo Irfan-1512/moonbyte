@@ -139,3 +139,41 @@ function showFreshChat(text) {
   addMessage('assistant', text);
   if (typeof modeUi === 'function') modeUi(currentMode);
 }
+// ---- Real outfit photos from Unsplash (through our own /api/photo, the key never reaches the browser) ----
+const UNSPLASH_HOME = 'https://unsplash.com/?utm_source=moonbyte&utm_medium=referral';
+const PHOTO_Q = /^[\w\s'&,-]{2,80}$/;
+const photoCache = new Map();   // search words -> promise of { url, name, link } (null = none)
+
+function fetchPhoto(q) {
+  if (!photoCache.has(q)) {
+    photoCache.set(q, fetch('/api/photo?q=' + encodeURIComponent(q))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => (d && /^https:\/\/images\.unsplash\.com\//.test(d.url) && /^https:\/\/unsplash\.com\//.test(d.link) ? d : null))
+      .catch(() => null)
+      .then((d) => { if (!d) photoCache.delete(q); return d; }));   // try again next time
+  }
+  return photoCache.get(q);
+}
+
+// Fills in <img data-photo="words"> and its credit line. No photo: both are removed.
+function loadPhotos(root) {
+  if (!root) return;
+  const link = (href, label) => {
+    const a = document.createElement('a');
+    a.href = href; a.textContent = label; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  };
+  root.querySelectorAll('img[data-photo]').forEach(async (img) => {
+    const credit = img.nextElementSibling;
+    const drop = () => { img.remove(); if (credit) credit.remove(); };
+    const p = await fetchPhoto(img.dataset.photo);
+    if (!p) return drop();
+    img.onerror = drop;
+    img.src = p.url;
+    img.hidden = false;
+    if (credit) {
+      credit.replaceChildren('Photo by ', link(p.link, p.name), ' on ', link(UNSPLASH_HOME, 'Unsplash'));
+      credit.hidden = false;
+    }
+  });
+}

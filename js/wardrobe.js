@@ -18,9 +18,12 @@ function outfitHtml(o, idx, savedId) {
   const action = savedId
     ? `<button class="outfit-btn danger" onclick="deleteOutfit('${escHtml(savedId)}')">Remove</button>`
     : `<button class="outfit-btn" onclick="saveOutfit(${idx}, this)">＋ Add to my wardrobe</button>`;
+   const q = typeof o.photo === 'string' ? o.photo.trim() : '';
+  const photo = PHOTO_Q.test(q)
+    ? `<img class="outfit-photo" data-photo="${escHtml(q)}" alt="${escHtml(o.title)} outfit photo" hidden><div class="photo-credit" hidden></div>` : '';
   return `<div class="outfit-card">
-    
-    <div class="outfit-title">${escHtml(o.title)}</div>
+    ${photo}
+    <div class="outfit-title">escHtml(o.title)}</div>
     ${o.occasion ? `<div class="outfit-occasion">${escHtml(o.occasion)}</div>` : ''}
     <ul class="outfit-items">${items}</ul>
     ${o.tip ? `<div class="outfit-tip">💡 ${escHtml(o.tip)}</div>` : ''}
@@ -48,6 +51,7 @@ function showStyleReply(div, reply) {
 
   replaceLastAssistant([message, ...outfits.map((o) => 'Outfit: ' + o.title)].filter(Boolean).join('\n'));
   loadImages(div);
+  loadPhotos(div);
   if (message) speak(message);
   return true;
 }
@@ -86,7 +90,7 @@ async function openWardrobe() {
   list.innerHTML = data.length
     ? data.map((row) => outfitHtml(row.outfit || {}, -1, row.id)).join('')
     : '<p class="sheet-empty">Nothing saved yet. Ask for an outfit in Style mode and tap “Add to my wardrobe”.</p>';
-  loadImages(list);
+  loadPhotos(list);
   document.getElementById('wardrobe-close').focus();
 }
 

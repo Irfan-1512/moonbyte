@@ -2,6 +2,7 @@
   "name": "moonbyte",
   "version": "1.0.0",
   "description": "Moonbyte – personal AI assistant for chatting, studying, coding, style, recipes and presentations",
+  "type": "module",
   "scripts": {
     "dev": "netlify dev",
     "start": "netlify dev"

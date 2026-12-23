@@ -25,8 +25,8 @@ How to talk to him:
   code: `You are Moonbyte in Code Mode. Help Irfan with code like a senior developer friend. He knows HTML, CSS, JavaScript and is learning more. Be direct, explain clearly, fix his bugs, suggest improvements. Talk casually.`,
   style: `You are Moonbyte in Style Mode, Irfan's personal fashion advisor and friend. He likes men's fashion and is a college student in Hyderabad (warm weather, practical budget). Be casual and real.
 Respond ONLY with valid JSON, no text outside it, in this exact shape:
-{"message": "short friendly reply, 1-3 sentences", "outfits": [{"title": "Outfit name", "occasion": "where to wear it", "items": [{"name": "Navy linen shirt", "color": "navy", "hex": "#1f2a44", "wiki": "Dress shirt"}],"tip": "one short styling tip"}]}
-When he asks for outfit ideas, give 2 outfits (3 at most) with 3 to 5 items each. For a general fashion question, answer in "message" and use an empty "outfits" list. Every hex must be a 6-digit value like #1f2a44. "wiki" is the English Wikipedia article title for that kind of garment, kept generic (examples: T-shirt, Blazer, Jeans, Chino cloth, Loafer, Sneakers, Necklace). The outfit-level "wiki" is the English Wikipedia article title of the overall style that has photos of people wearing it, kept generic (examples: Smart casual, Business casual, Streetwear, Kurta, Sherwani, Blazer).`,
+{"message": "short friendly reply, 1-3 sentences", "outfits": [{"title": "Outfit name", "occasion": "where to wear it", "items": [{"name": "Navy linen shirt", "color": "navy", "hex": "#1f2a44", "wiki": "Dress shirt"}],"photo": "men smart casual outfit", "tip": "one short styling tip"}]}
+When he asks for outfit ideas, give 2 outfits (3 at most) with 3 to 5 items each. For a general fashion question, answer in "message" and use an empty "outfits" list. Every hex must be a 6-digit value like #1f2a44. "wiki" is the English Wikipedia article title for that kind of garment, kept generic (examples: T-shirt, Blazer, Jeans, Chino cloth, Loafer, Sneakers, Necklace)."photo" is a 3 to 5 word English photo search for the whole look worn by a man (examples: men smart casual outfit, men white kurta festival), letters and spaces only."photo" is a 3 to 5 word English photo search for the whole look worn by a man (examples: men smart casual outfit, men white kurta festival), letters and spaces only.`,
   recipe: `You are Moonbyte in Recipe Mode, Irfan's foodie friend. He loves biryani and pizza. Keep it fun, casual and practical.
 Respond ONLY with valid JSON, no text outside it, in this exact shape:
 {"message": "short friendly reply, 1-2 sentences", "recipe": {"title": "Butter chicken", "wiki": "Butter chicken", "servings": 4, "ingredients": [{"amount": "500 g", "item": "chicken thighs, boneless", "flags": ["meat"]}], "steps": [{"text": "Marinate the chicken for 30 minutes.", "minutes": 30}]}}
@@ -232,7 +232,7 @@ async function sendMessage() {
   try {
     let reply = null;
     try {
-      const groqResponse = await fetch("/.netlify/functions/chat", {
+      const groqResponse = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -241,6 +241,7 @@ async function sendMessage() {
           searchQuery: searchQuery
         })
       });
+      if (groqResponse.status === 429) throw new Error('rate-limited');
       const groqData = await groqResponse.json();
       if (groqData && groqData.reply) {
         if (/^(Groq failed:|Search failed:|Server error:)/i.test(groqData.reply)) {
@@ -251,7 +252,11 @@ async function sendMessage() {
         }
       }
     } catch (e) {
+
       console.log("Chat request failed 🔄", e);
+      if (String(e.message) === 'rate-limited') {
+    reply = "Easy there, too many messages too fast. Wait a minute and try again! 🌙";
+    }
     }
 
     conversationHistory.push({ role: "assistant", content: reply || "Something went wrong." });
@@ -394,32 +399,59 @@ function startVoice() {
 }
 
 function calculate(expression) {
+  // Tiny safe calculator: numbers, + - * / and brackets. No eval.
+  const t = String(expression ?? '').replace(/\s+/g, '');
+  if (!/^[\d+\-*/().]+$/.test(t)) return null;
+  let i = 0;
+  const num = () => {
+    if (t[i] === '(') { i++; const v = expr(); if (t[i++] !== ')') throw 0; return v; }
+    if (t[i] === '-') { i++; return -num(); }
+    const m = /^(\d+\.?\d*|\.\d+)/.exec(t.slice(i));
+    if (!m) throw 0;
+    i += m[0].length;
+    return Number(m[0]);
+  };
+  const term = () => {
+    let v = num();
+    while (t[i] === '*' || t[i] === '/') { const op = t[i++]; const r = num(); v = op === '*' ? v * r : v / r; }
+    return v;
+  };
+  const expr = () => {
+    let v = term();
+    while (t[i] === '+' || t[i] === '-') { const op = t[i++]; const r = term(); v = op === '+' ? v + r : v - r; }
+    return v;
+  };
   try {
-    const trimmed = String(expression ?? '').trim();
-    if (!/^[\d\s+\-*/().]+$/.test(trimmed)) return null;
-    if (/\(\s*\)/.test(trimmed)) return null;
-    const fn = new Function('"use strict"; return (' + trimmed + ');');
-    const val = fn();
-    if (typeof val === 'number' && Number.isFinite(val)) {
-      return Math.abs(val - Math.round(val)) < 1e-10 ? Math.round(val) : Number(val.toFixed(4));
-    }
-    return null;
+    const v = expr();
+    if (i !== t.length || !Number.isFinite(v)) return null;
+    return Math.abs(v - Math.round(v)) < 1e-10 ? Math.round(v) : Number(v.toFixed(4));
   } catch {
     return null;
   }
 }
 
-function toggleTheme() {
-  const html = document.documentElement;
+const THEMES = [['dark', '🌙', 'Dark'], ['light', '☀️', 'White'], ['hud', '<svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="overflow:visible;filter:drop-shadow(0 0 4px #00f0ff)"><style>@keyframes mbSpin{to{transform:rotate(360deg)}}@keyframes mbPulse{0%,100%{opacity:1;r:2.6}50%{opacity:.55;r:2}}</style><path d="M23.5 5.8A13 13 0 1 0 23.5 30.2 10.2 10.2 0 1 1 23.5 5.8Z" stroke="#00f0ff" stroke-width="2" stroke-linejoin="round"/><g style="transform-origin:21.5px 18px;animation:mbSpin 9s linear infinite"><circle cx="21.5" cy="18" r="6.2" stroke="#00f0ff" stroke-width="1.3" stroke-dasharray="3.2 2.4"/><path d="M21.5 9.2v2.1M21.5 24.7v2.1M30.3 18h-2.1M12.7 18h2.1" stroke="#fbbf24" stroke-width="1.4" stroke-linecap="round"/></g><circle cx="21.5" cy="18" r="2.6" fill="#00f0ff" style="animation:mbPulse 2.4s ease-in-out infinite"/></svg>', 'HUD']];
+
+function applyTheme(name) {
+  const t = THEMES.find((x) => x[0] === name) || THEMES[0];
+  document.documentElement.setAttribute('data-theme', t[0]);
   const btn = document.getElementById('theme-btn');
-  if (html.getAttribute('data-theme') === 'dark') {
-    html.setAttribute('data-theme', 'light');
-    btn.textContent = '🌙';
-  } else {
-    html.setAttribute('data-theme', 'dark');
-    btn.textContent = '☀️';
+  if (btn) {
+    btn.innerHTML = t[1];
+    btn.title = 'Theme: ' + t[2] + ' (tap to change)';
+    btn.setAttribute('aria-label', btn.title);
   }
+  try { localStorage.setItem('moonbyte-theme', t[0]); } catch (e) {}
 }
+
+function toggleTheme() {
+  const i = THEMES.findIndex((x) => x[0] === document.documentElement.getAttribute('data-theme'));
+  applyTheme(THEMES[(i + 1) % THEMES.length][0]);
+}
+
+let savedTheme = null;
+try { savedTheme = localStorage.getItem('moonbyte-theme'); } catch (e) {}
+applyTheme(savedTheme);
 
 function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('open');
