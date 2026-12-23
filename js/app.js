@@ -36,6 +36,23 @@ When he asks for a recipe, fill "recipe" (at most 12 ingredients and 8 short ste
 let currentMode = "general";
 let systemPrompt = modes.general;
 
+async function fetchWithRetry(url, options, retries = 1, delayMs = 400) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, options);
+      if (res.status === 429 && attempt === retries) throw new Error('rate-limited');
+      if (attempt < retries && (res.status === 429 || res.status >= 500)) {
+        await new Promise((r) => setTimeout(r, delayMs));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      if (attempt === retries) throw err;
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+}
+
 function renderChatHistory() {
   if (typeof signedIn !== 'undefined' && signedIn && typeof refreshChatList === 'function') {
     refreshChatList();
@@ -44,6 +61,10 @@ function renderChatHistory() {
   const container = document.getElementById('chat-history');
   if (!container) return;
   container.innerHTML = '';
+  if (!chatSessions.length) {
+    container.innerHTML = '<div class="chat-empty">No chats yet</div>';
+    return;
+  }
   chatSessions.slice(-8).reverse().forEach((session, i) => {
     const div = document.createElement('div');
     div.className = 'chat-history-item' + (i === 0 ? ' active' : '');
@@ -74,14 +95,14 @@ function deleteLocalChat(session) {
 async function deleteCurrentChat() {
   if (!confirm('Delete this chat permanently? This cannot be undone.')) return;
   if (typeof signedIn !== 'undefined' && signedIn && typeof currentChatId !== 'undefined' && currentChatId) {
-    await deleteCloudChat(currentChatId); // removes it from your account and clears the screen
+    await deleteCloudChat(currentChatId);
     return;
   }
   if (openedSession) {
     deleteLocalChat(openedSession);
     return;
-  } // opened from the sidebar
-  showFreshChat('Chat deleted. 🌙'); // never saved anywhere else
+  }
+  showFreshChat('Chat deleted. 🌙');
   if (typeof newCloudChat === 'function') newCloudChat();
 }
 
@@ -138,7 +159,6 @@ function switchMode(mode, btn) {
   }
   document.getElementById('chat-box').innerHTML = '';
 
-  // Clear transient mode caches so memory doesn't leak
   if (typeof shownOutfits !== 'undefined' && Array.isArray(shownOutfits)) shownOutfits.length = 0;
   if (typeof shownRecipes !== 'undefined' && Array.isArray(shownRecipes)) shownRecipes.length = 0;
 
@@ -213,7 +233,6 @@ async function sendMessage() {
     }
   }
 
-  // Check if it's an explicit search command rather than casual questions starting with 'what is'
   const lowerText = userText.toLowerCase();
   const searchPrefixes = ['search:', 'search ', 'web search ', 'google ', '/search '];
   const newsTriggers = ['latest news', 'today news', 'breaking news', 'current weather'];
@@ -232,7 +251,7 @@ async function sendMessage() {
   try {
     let reply = null;
     try {
-      const groqResponse = await fetch("/api/chat", {
+      const groqResponse = await fetchWithRetry("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -240,7 +259,7 @@ async function sendMessage() {
           systemPrompt: systemPrompt + `\n\nCURRENT TIME RIGHT NOW: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}. When user asks for time or date, directly tell them this exact time.`,
           searchQuery: searchQuery
         })
-      });
+      }, 1, 400);
       if (groqResponse.status === 429) throw new Error('rate-limited');
       const groqData = await groqResponse.json();
       if (groqData && groqData.reply) {
@@ -252,11 +271,10 @@ async function sendMessage() {
         }
       }
     } catch (e) {
-
       console.log("Chat request failed 🔄", e);
       if (String(e.message) === 'rate-limited') {
-    reply = "Easy there, too many messages too fast. Wait a minute and try again! 🌙";
-    }
+        reply = "Easy there, too many messages too fast. Wait a minute and try again! 🌙";
+      }
     }
 
     conversationHistory.push({ role: "assistant", content: reply || "Something went wrong." });
@@ -282,15 +300,14 @@ async function sendMessage() {
     const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     thinkingDiv.className = "message assistant";
     thinkingDiv.innerHTML = `<div class="msg-avatar ai-av">🌙</div><div class="msg-content"><div class="msg-bubble">Something went wrong. Try again!</div><div class="msg-footer"><span class="msg-time">${timeStr}</span><button type="button" class="listen-btn" title="Listen" aria-label="Listen to message" onclick="speakFromButton(this)">🔊</button></div></div>`;
+  } finally {
+    btn.disabled = false;
+    input.focus();
   }
-
-  btn.disabled = false;
-  input.focus();
 }
 
 function formatReply(text) {
   let safe = String(text ?? '');
-  // Unescape standard HTML entities if already encoded to prevent double-encoding
   safe = safe
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -298,7 +315,6 @@ function formatReply(text) {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'");
 
-  // Safely escape all raw HTML characters to prevent XSS
   safe = (typeof escHtml === 'function')
     ? escHtml(safe)
     : safe.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -366,40 +382,102 @@ if (chatInput) {
   });
 }
 
+// Live streaming voice recognition with grammar & punctuation cleanup
+let activeRecognition = null;
+let isVoiceListening = false;
+
+function formatSpeech(text) {
+  let out = String(text || '').trim();
+  if (!out) return '';
+  out = out
+    .replace(/\s*\b(full stop|period)\b/gi, '.')
+    .replace(/\s*\bcomma\b/gi, ',')
+    .replace(/\s*\bquestion mark\b/gi, '?')
+    .replace(/\s*\bexclamation mark\b/gi, '!')
+    .replace(/\s*\bnew line\b/gi, '\n')
+    .replace(/\bi\b/g, 'I')
+    .replace(/\s+([.,?!])/g, '$1');
+  out = out.replace(/(^\s*[a-z])|([.?!]\s+[a-z])/g, (m) => m.toUpperCase());
+  return out;
+}
+
 function startVoice() {
   const btn = document.getElementById("mic-btn");
   const input = document.getElementById("user-input");
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
   if (!SpeechRec) {
     alert("Speech recognition is not supported in this browser. Try Chrome or Edge!");
     return;
   }
+
+  // Click again while listening to stop cleanly and send
+  if (isVoiceListening && activeRecognition) {
+    activeRecognition.stop();
+    return;
+  }
+
+  let finalTranscript = input.value ? input.value.trim() + ' ' : '';
+
+  const resetMicUI = () => {
+    isVoiceListening = false;
+    activeRecognition = null;
+    if (btn) {
+      btn.classList.remove("listening");
+      btn.textContent = "🎤";
+    }
+  };
+
   try {
     const recognition = new SpeechRec();
+    activeRecognition = recognition;
+    isVoiceListening = true;
+
     recognition.lang = "en-IN";
-    recognition.interimResults = false;
-    btn.classList.add("listening");
-    btn.textContent = "🔴";
-    recognition.start();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    if (btn) {
+      btn.classList.add("listening");
+      btn.textContent = "🔴";
+    }
+
     recognition.onresult = (event) => {
-      input.value = event.results[0][0].transcript;
-      btn.classList.remove("listening");
-      btn.textContent = "🎤";
-      sendMessage();
+      let interimTranscript = '';
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const chunk = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += chunk + ' ';
+        } else {
+          interimTranscript += chunk;
+        }
+      }
+
+      input.value = formatSpeech(finalTranscript + interimTranscript);
+      input.scrollLeft = input.scrollWidth;
     };
-    recognition.onerror = recognition.onend = () => {
-      btn.classList.remove("listening");
-      btn.textContent = "🎤";
+
+    recognition.onerror = (event) => {
+      console.log("Voice input error:", event.error);
+      resetMicUI();
     };
+
+    recognition.onend = () => {
+      const text = formatSpeech(input.value);
+      input.value = text;
+      resetMicUI();
+      if (text) sendMessage();
+    };
+
+    recognition.start();
   } catch (err) {
     console.log("Voice input error", err);
-    btn.classList.remove("listening");
-    btn.textContent = "🎤";
+    resetMicUI();
   }
 }
 
 function calculate(expression) {
-  // Tiny safe calculator: numbers, + - * / and brackets. No eval.
   const t = String(expression ?? '').replace(/\s+/g, '');
   if (!/^[\d+\-*/().]+$/.test(t)) return null;
   let i = 0;
@@ -485,7 +563,6 @@ function setAvatar(emoji) {
   document.getElementById('avatar-picker').classList.remove('open');
 }
 
-// Close pickers and command-bar when clicking outside
 document.addEventListener('click', (e) => {
   const picker = document.getElementById('avatar-picker');
   if (picker && !e.target.closest('.user-av') && !e.target.closest('.avatar-picker')) {
@@ -566,14 +643,12 @@ function speakFromButton(btn) {
   }, 250);
 }
 
-// Cache voices once browser loads them asynchronously
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   window.speechSynthesis.onvoiceschanged = () => {
     window.speechSynthesis.getVoices();
   };
 }
 
-// Updated runCommand
 function runCommand(cmd) {
   const bar = document.getElementById('command-bar');
   if (bar) bar.classList.remove('open');
@@ -605,7 +680,6 @@ function runCommand(cmd) {
   }
 }
 
-// Auto-focus the chat input when the user starts typing anywhere on the page
 document.addEventListener('keydown', function(e) {
   const active = document.activeElement;
   const isTypingElsewhere = active && (

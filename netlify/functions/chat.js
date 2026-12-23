@@ -3,7 +3,12 @@ const MAX_MESSAGES = 12;     // newest messages kept
 const MAX_CHARS = 8000;      // per message / system prompt
 const MAX_TOTAL = 30000;     // all text together
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), {
+const json = (body, status = 200) => new Response(JSON.stringify({
+  ...body,
+  nextStep: (typeof body?.nextStep === 'string' && body.nextStep.trim())
+    ? body.nextStep.trim()
+    : 'Continue',
+}), {
   status,
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
 });
@@ -23,7 +28,7 @@ export default async (req) => {
 
   const total = messages.reduce((n, m) => n + m.content.length, systemPrompt.length + searchQuery.length);
   if (total > MAX_TOTAL) {
-    return json({ error: 'Too long.', reply: 'That is too long for me to handle in one go. Please shorten it. 🌙' }, 413);
+    return json({ error: 'Too long.', reply: 'That is too long for me to handle in one go. Please shorten it. 🌙', nextStep: 'Shorten & Retry' }, 413);
   }
 
   try {
@@ -46,7 +51,12 @@ export default async (req) => {
           signal: AbortSignal.timeout(20000),
         });
         const d = await r.json();
-        if (r.ok && d.choices?.[0]) return json({ reply: `🔍 **Search Result:**\n\n${d.choices[0].message.content}` });
+        if (r.ok && d.choices?.[0]) {
+          return json({
+            reply: `🔍 **Search Result:**\n\n${d.choices[0].message.content}`,
+            nextStep: 'Continue',
+          });
+        }
         console.warn('OpenRouter odd reply, falling back to Groq');
       } catch (err) {
         console.warn('OpenRouter failed, falling back to Groq:', err.message);
@@ -56,7 +66,11 @@ export default async (req) => {
     // 2. Main Groq reply
     const groqKey = Netlify.env.get('GROQ_API_KEY');
     if (!groqKey) {
-      return json({ error: 'Missing GROQ_API_KEY.', reply: 'Configuration error: GROQ_API_KEY is not set on the server.' }, 500);
+      return json({
+        error: 'Missing GROQ_API_KEY.',
+        reply: 'Configuration error: GROQ_API_KEY is not set on the server.',
+        nextStep: 'Retry',
+      }, 500);
     }
     const groqMessages = [...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []), ...messages];
     if (searchQuery && !messages.length) groqMessages.push({ role: 'user', content: `Search for information on: ${searchQuery}` });
@@ -74,12 +88,20 @@ export default async (req) => {
       return json({
         error: d.error?.message || 'Groq service error',
         reply: 'Sorry Irfan, I ran into an issue connecting to the AI server. Please try again! 🌙',
+        nextStep: 'Retry',
       }, r.status || 502);
     }
-    return json({ reply: d.choices[0].message.content });
+    return json({
+      reply: d.choices[0].message.content,
+      nextStep: 'Continue',
+    });
   } catch (err) {
     console.error('Function exception:', err);
-    return json({ error: 'Server error', reply: 'Sorry Irfan, an unexpected server error occurred. Please try again! 🌙' }, 500);
+    return json({
+      error: 'Server error',
+      reply: 'Sorry Irfan, an unexpected server error occurred. Please try again! 🌙',
+      nextStep: 'Retry',
+    }, 500);
   }
 };
 
