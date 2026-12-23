@@ -40,11 +40,12 @@ async function fetchWithRetry(url, options, retries = 1, delayMs = 400) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, options);
-      if (res.status === 429 && attempt === retries) throw new Error('rate-limited');
-      if (attempt < retries && (res.status === 429 || res.status >= 500)) {
+
+      if (attempt < retries && res.status >= 500) {
         await new Promise((r) => setTimeout(r, delayMs));
         continue;
       }
+
       return res;
     } catch (err) {
       if (attempt === retries) throw err;
@@ -197,6 +198,15 @@ function clearMemory() {
 }
 
 async function sendMessage() {
+    if (activeRecognition) {
+    activeRecognition.onresult = activeRecognition.onend = activeRecognition.onerror = null;
+    activeRecognition.abort();
+    activeRecognition = null;
+    isVoiceListening = false;
+    const mic = document.getElementById('mic-btn');
+    mic.classList.remove('listening');
+    mic.textContent = '🎤';
+  }
   const input = document.getElementById("user-input");
   const btn = document.getElementById("send-btn");
   const bar = document.getElementById("command-bar");
@@ -442,7 +452,9 @@ function startVoice() {
       btn.textContent = "🔴";
     }
 
+    let heard = false;
     recognition.onresult = (event) => {
+      heard = true;
       let interimTranscript = '';
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -464,6 +476,7 @@ function startVoice() {
     };
 
     recognition.onend = () => {
+      if (heard && text) sendMessage();
       const text = formatSpeech(input.value);
       input.value = text;
       resetMicUI();

@@ -1,4 +1,5 @@
-.orb-strip { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px; }
+/* ---------- Shared / legacy small orb (hidden across themes) ---------- */
+.orb-strip { display: none; }
 .orb-label { font-size: 13px; color: var(--accent2); min-width: 150px; }
 .orb { position: relative; display: block; width: 48px; height: 48px; flex-shrink: 0; padding: 0;
   border: 0; border-radius: 50%; background: radial-gradient(circle, var(--accent) 18%, transparent 22%); cursor: pointer; }
@@ -14,14 +15,14 @@
 .hud-panel { display: none; font-size: 12px; color: var(--accent2); text-align: center; }
 .hud-panel > * { display: block; margin: 4px 0; }
 .hud-time { font-size: 22px; }
-[data-theme="hud"] .hud-panel { display: block; }
-[data-theme="hud"] .moon-ascii { display: none; }
+[data-theme="hud"] .hud-panel { display: block; padding-bottom: 14px; line-height: 1.5; }
+[data-theme="hud"] .hud-panel p { font-size: 11px; opacity: 0.78; margin-top: 8px; }
+.moon-ascii { display: none; }
 
 .reveal { animation: reveal .7s ease-out; }
-.mode-btn { transition: transform .15s; }
+.mode-btn { transition: transform .15s; display: inline-flex; align-items: center; gap: 6px; }
 @media (hover: hover) {
-  .mode-btn:hover { transform: scale(1.18); }
-  .mode-btn:hover + .mode-btn, .mode-btn:has(+ .mode-btn:hover) { transform: scale(1.08); }
+  .mode-btn:hover { transform: scale(1.06); }
 }
 
 .welcome { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
@@ -29,10 +30,339 @@
   color: #5ee7ff; letter-spacing: 6px; --accent: #22d3ee; --accent2: #a5f3fc; }
 .welcome .orb { width: 120px; height: 120px; }
 
+/* Empty state for Recent chats */
+.chat-empty {
+  font-size: 12px;
+  color: var(--text2);
+  padding: 6px 8px;
+  opacity: 0.85;
+}
+
+/* ---------- HUD thin line icons (scoped safely across all themes) ---------- */
+.hud-icon {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  display: block;
+}
+[data-theme="hud"] .sidebar-logo-icon,
+[data-theme="hud"] .header-title,
+[data-theme="hud"] .msg-avatar.ai-av,
+[data-theme="hud"] .icon-btn,
+[data-theme="hud"] #mic-btn,
+[data-theme="hud"] #send-btn,
+[data-theme="hud"] .listen-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---------- HUD theme layout & balanced glow ---------- */
+[data-theme="hud"] #chat-box,
+[data-theme="hud"] .input-area {
+  width: 100%;
+  max-width: 820px;
+  margin-left: auto;
+  margin-right: auto;
+}
+[data-theme="hud"] .modes-bar {
+  justify-content: center;
+}
+
+:root[data-theme="hud"] body::before {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(0, 229, 255, 0.22) 0%, rgba(0, 229, 255, 0.05) 42%, transparent 72%),
+    linear-gradient(rgba(0, 229, 255, 0.035) 1px, transparent 1px) 0 0/44px 44px,
+    linear-gradient(90deg, rgba(0, 229, 255, 0.035) 1px, transparent 1px) 0 0/44px 44px;
+  background-position: center center;
+}
+
+/* Brighten faint text & controls in HUD theme */
+[data-theme="hud"] .sidebar-label { color: #9ad8e6; }
+[data-theme="hud"] .chat-empty { color: #8ec5d3; }
+[data-theme="hud"] #user-input::placeholder { color: #89bfd0; }
+[data-theme="hud"] .input-hint { color: #89bfd0; }
+[data-theme="hud"] #mic-btn { color: var(--accent); opacity: 0.9; }
+[data-theme="hud"] #mic-btn:hover { opacity: 1; }
+
+/* Status pill tucked cleanly under the orb */
+.bg-orb-status {
+  display: none;
+}
+[data-theme="hud"] body:not(.chat-active) .bg-orb-status {
+  display: block;
+  position: absolute;
+  top: calc(48% + min(23vmin, 170px) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-family: 'Share Tech Mono', ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent2);
+  text-shadow: 0 0 10px var(--accent-glow);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Bigger hero orb that stays clear of the bubble & chips */
+[data-theme="hud"] body:not(.chat-active) #bg-orb {
+  top: 48%;
+  width: min(46vmin, 340px);
+  height: min(46vmin, 340px);
+  opacity: 0.95;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 3;
+}
+[data-theme="hud"] body:not(.chat-active) #bg-orb:focus-visible {
+  outline: 2px solid var(--accent);
+  border-radius: 50%;
+  outline-offset: 6px;
+}
+
+/* Let clicks pass through empty #chat-box to the orb, keep bubble & chips clickable */
+:root[data-theme="hud"] body:not(.chat-active) #chat-box {
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 20px;
+  padding-bottom: 16px;
+  pointer-events: none;
+}
+[data-theme="hud"] body:not(.chat-active) #chat-box .message.assistant,
+[data-theme="hud"] body:not(.chat-active) #chat-box .chips {
+  pointer-events: auto;
+  position: relative;
+  z-index: 4;
+}
+[data-theme="hud"] body:not(.chat-active) #chat-box .message.assistant {
+  align-self: center;
+  max-width: 560px;
+}
+[data-theme="hud"] body:not(.chat-active) #chat-box .chips {
+  margin: 0;
+  justify-content: center;
+}
+[data-theme="hud"] body:not(.chat-active) #mic-btn {
+  opacity: 0.6;
+}
+
+/* Once messages appear: fade big orb & restore full mic visibility */
+[data-theme="hud"] body.chat-active #bg-orb {
+  top: 50%;
+  width: 62vmin;
+  height: 62vmin;
+  opacity: 0.14;
+  pointer-events: none;
+  cursor: default;
+  z-index: 0;
+}
+[data-theme="hud"] body.chat-active #mic-btn {
+  opacity: 1;
+}
+
+/* ---------- UI Polish Pass (Dark, Light & HUD) ---------- */
+.sidebar-logo {
+  justify-content: flex-start;
+  padding-left: 16px;
+}
+
+.sidebar-section .new-chat-btn {
+  border-color: transparent;
+  background: transparent;
+  transition: background .18s ease, border-color .18s ease, transform .15s ease;
+}
+.sidebar-section .new-chat-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.sidebar-section .new-chat-btn[onclick*="clearMemory"],
+.sidebar-section .new-chat-btn[onclick*="newChat"] {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--accent, rgba(255, 255, 255, 0.18));
+  font-weight: 600;
+}
+[data-theme="hud"] .sidebar-section .new-chat-btn:hover {
+  background: rgba(0, 229, 255, 0.08);
+  border-color: rgba(0, 229, 255, 0.3);
+}
+
+.chat-header,
+.modes-bar {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.modes-bar {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+@media (min-width: 768px) {
+  .header-title { opacity: 0.85; }
+}
+.input-hint { display: none; }
+
+/* Center Dark/Light empty state vertically (never HUD) */
+:root:not([data-theme="hud"]) body:not(.chat-active) #chat-box {
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+}
+:root:not([data-theme="hud"]) body:not(.chat-active) #chat-box .message.assistant {
+  align-self: center;
+  max-width: 560px;
+}
+:root:not([data-theme="hud"]) body:not(.chat-active) #chat-box .chips {
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.chip,
+#chat-box .chips button {
+  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.chip:hover,
+#chat-box .chips button:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent, #22d3ee);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.input-area:focus-within {
+  box-shadow: 0 0 0 1px var(--accent, rgba(255, 255, 255, 0.25)), 0 0 18px var(--accent-glow, rgba(0, 229, 255, 0.12));
+  transition: box-shadow .2s ease;
+}
+#send-btn.is-empty {
+  opacity: 0.42;
+  filter: saturate(0.5);
+  transition: opacity .18s ease, filter .18s ease, transform .15s ease;
+}
+#send-btn:not(.is-empty) {
+  opacity: 1;
+  filter: none;
+  transition: opacity .18s ease, filter .18s ease, transform .15s ease;
+}
+
+/* Message actions: speaker, copy & fallback Continue button */
+.message .msg-meta,
+.message .listen-btn,
+.message .copy-btn {
+  opacity: 0.55;
+  transition: opacity .18s ease, color .15s ease, background .15s ease;
+}
+.message:hover .msg-meta,
+.message:hover .listen-btn,
+.message:hover .copy-btn {
+  opacity: 1;
+}
+.listen-btn,
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin-left: 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text2, #9ad8e6);
+  cursor: pointer;
+}
+.listen-btn:hover,
+.copy-btn:hover {
+  color: var(--accent, #22d3ee);
+  background: rgba(255, 255, 255, 0.06);
+}
+.copy-btn.copied {
+  color: var(--accent, #22d3ee);
+}
+.listen-btn svg,
+.copy-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.continue-btn-fallback {
+  align-self: center;
+  flex-shrink: 0;
+  margin-left: 10px;
+  padding: 3px 10px;
+  font-size: 11px;
+  border-radius: 999px;
+  border: 1px solid var(--accent, rgba(255, 255, 255, 0.25));
+  background: rgba(0, 229, 255, 0.08);
+  color: var(--accent, #e5e7eb);
+  cursor: pointer;
+  transition: background .15s ease, transform .15s ease;
+}
+.continue-btn-fallback:hover {
+  background: rgba(0, 229, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+#send-btn:disabled {
+  animation: pulse-think .9s ease-in-out infinite alternate;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+[data-theme="hud"] * {
+  scrollbar-color: rgba(0, 229, 255, 0.28) transparent;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+[data-theme="hud"] ::-webkit-scrollbar-thumb {
+  background: rgba(0, 229, 255, 0.28);
+}
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { to { transform: scale(1.15); } }
+@keyframes pulse-think { from { opacity: 0.35; } to { opacity: 0.9; } }
 @keyframes reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .orb, .orb i, .reveal { animation: none !important; }
-  .mode-btn { transform: none !important; }
+  .orb, .orb i, .reveal, #send-btn:disabled { animation: none !important; }
+  .mode-btn, .chip, .continue-btn-fallback { transform: none !important; }
+}
+/* Live centered transcript for the first chat */
+.live-transcript {
+  display: none;
+  position: absolute;
+  top: calc(48% + min(23vmin, 170px) + 42px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(86%, 620px);
+  padding: 8px 16px;
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--text, #e6f7fb);
+  white-space: pre-wrap;
+  pointer-events: none;
+  z-index: 5;
+}
+.live-transcript.is-visible {
+  display: block;
+}
+[data-theme="hud"] .live-transcript {
+  color: var(--accent2, #a5f3fc);
+  text-shadow: 0 0 12px var(--accent-glow, rgba(0, 229, 255, 0.35));
 }
