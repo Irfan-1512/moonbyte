@@ -26,7 +26,7 @@ How to talk to him:
   style: `You are Moonbyte in Style Mode, Irfan's personal fashion advisor and friend. He likes men's fashion and is a college student in Hyderabad (warm weather, practical budget). Be casual and real.
 Respond ONLY with valid JSON, no text outside it, in this exact shape:
 {"message": "short friendly reply, 1-3 sentences", "outfits": [{"title": "Outfit name", "occasion": "where to wear it", "items": [{"name": "Navy linen shirt", "color": "navy", "hex": "#1f2a44", "wiki": "Dress shirt"}],"photo": "men smart casual outfit", "tip": "one short styling tip"}]}
-When he asks for outfit ideas, give 2 outfits (3 at most) with 3 to 5 items each. For a general fashion question, answer in "message" and use an empty "outfits" list. Every hex must be a 6-digit value like #1f2a44. "wiki" is the English Wikipedia article title for that kind of garment, kept generic (examples: T-shirt, Blazer, Jeans, Chino cloth, Loafer, Sneakers, Necklace)."photo" is a 3 to 5 word English photo search for the whole look worn by a man (examples: men smart casual outfit, men white kurta festival), letters and spaces only."photo" is a 3 to 5 word English photo search for the whole look worn by a man (examples: men smart casual outfit, men white kurta festival), letters and spaces only.`,
+When he asks for outfit ideas, give 2 outfits (3 at most) with 3 to 5 items each. For a general fashion question, answer in "message" and use an empty "outfits" list. Every hex must be a 6-digit value like #1f2a44. "wiki" is the English Wikipedia article title for that kind of garment, kept generic (examples: T-shirt, Blazer, Jeans, Chino cloth, Loafer, Sneakers, Necklace)."photo" is a 3 to 5 word English photo search for the whole look worn by a man (examples: men smart casual outfit, men white kurta festival), letters and spaces only.`,
   recipe: `You are Moonbyte in Recipe Mode, Irfan's foodie friend. He loves biryani and pizza. Keep it fun, casual and practical.
 Respond ONLY with valid JSON, no text outside it, in this exact shape:
 {"message": "short friendly reply, 1-2 sentences", "recipe": {"title": "Butter chicken", "wiki": "Butter chicken", "servings": 4, "ingredients": [{"amount": "500 g", "item": "chicken thighs, boneless", "flags": ["meat"]}], "steps": [{"text": "Marinate the chicken for 30 minutes.", "minutes": 30}]}}
@@ -515,24 +515,22 @@ function speak(text, force = false) {
       .replace(/<[^>]*>/g, '')
       .replace(/\*\*/g, '')
       .replace(/\*/g, '')
+      .replace(/\p{Extended_Pictographic}/gu, '')
       .trim();
     if (!clean) return;
     const utterance = new SpeechSynthesisUtterance(clean);
 
-    const voices = window.speechSynthesis.getVoices();
-    if (voices && voices.length) {
-      const preferred = voices.find(v =>
-        v.name.includes('Google') ||
-        v.name.includes('Natural') ||
-        v.name.includes('Neural') ||
-        v.lang === 'en-IN'
-      ) || voices.find(v => v.lang.startsWith('en')) || voices[0];
+    const english = window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
+    const preferred =
+      english.find((v) => v.name.includes('Natural')) ||
+      english.find((v) => v.name === 'Google UK English Male') ||
+      english.find((v) => v.lang === 'en-IN') ||
+      english[0];
 
-      if (preferred) utterance.voice = preferred;
-    }
-    utterance.lang = 'en-IN';
-    utterance.rate = 0.95;
-    utterance.pitch = 1.1;
+    if (preferred) utterance.voice = preferred;
+    utterance.lang = preferred ? preferred.lang : 'en-IN';
+    utterance.rate = 1;
+    utterance.pitch = 1;
     window.speechSynthesis.speak(utterance);
   } catch (err) {
     console.log("Speech synthesis error", err);

@@ -10,6 +10,8 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌙</text></svg>">
   <link href="&family=Space+Grotesk:wght@500;600;700&family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="hud.css">
+  <link rel="stylesheet" href="bg-orb.css">
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 </head>
@@ -93,6 +95,35 @@
   </div>
 
   <div class="main">
+    <div class="main">
+    <!-- Background HUD Orb -->
+    <div id="bg-orb" data-state="idle" aria-hidden="true">
+      <div class="orb-glow"></div>
+      <svg viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <g class="orb-layer ring-outer">
+          <circle cx="200" cy="200" r="186" stroke="var(--accent)" stroke-width="1" stroke-dasharray="14 8 3 8" opacity="0.55" />
+          <circle cx="200" cy="200" r="179" stroke="var(--accent)" stroke-width="0.6" opacity="0.25" />
+        </g>
+        <g id="orb-ticks" class="orb-layer ring-ticks"></g>
+        <g class="orb-layer ring-arcs">
+          <circle cx="200" cy="200" r="138" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="78 46 32 62" stroke-linecap="round" opacity="0.7" />
+          <circle cx="200" cy="200" r="126" stroke="var(--accent2)" stroke-width="1.5" stroke-dasharray="28 54 12 68" stroke-linecap="round" opacity="0.75" />
+          <circle cx="200" cy="200" r="114" stroke="var(--accent)" stroke-width="1" stroke-dasharray="120 40" opacity="0.4" />
+        </g>
+        <g class="orb-layer ring-inner">
+          <circle cx="200" cy="200" r="90" stroke="var(--accent)" stroke-width="2" stroke-dasharray="42 24 8 24" opacity="0.8" />
+          <circle cx="200" cy="200" r="76" stroke="var(--accent2)" stroke-width="1" stroke-dasharray="10 14" opacity="0.65" />
+          <path d="M200 106v12M200 282v12M106 200h12M282 200h12" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+        </g>
+        <g class="orb-layer core-pulse">
+          <circle cx="200" cy="200" r="52" stroke="var(--accent)" stroke-width="1.5" opacity="0.5" />
+          <circle cx="200" cy="200" r="36" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="20 12" opacity="0.8" />
+          <circle cx="200" cy="200" r="20" fill="var(--accent)" opacity="0.22" />
+          <circle cx="200" cy="200" r="9"  fill="var(--accent)" opacity="0.9" />
+        </g>
+      </svg>
+    </div>
+
     <div class="header">
       <div class="header-left">
         <button class="hamburger" onclick="toggleSidebar()">☰</button>
@@ -215,5 +246,7 @@
 <script src="js/recipe.js"></script>
 <script src="js/ppt.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/hud.js"></script>
+<script src="bg-orb.js"></script>
 </body>
 </html>

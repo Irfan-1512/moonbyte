@@ -1,0 +1,38 @@
+.orb-strip { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px; }
+.orb-label { font-size: 13px; color: var(--accent2); min-width: 150px; }
+.orb { position: relative; display: block; width: 48px; height: 48px; flex-shrink: 0; padding: 0;
+  border: 0; border-radius: 50%; background: radial-gradient(circle, var(--accent) 18%, transparent 22%); cursor: pointer; }
+.orb:focus-visible { outline: 2px solid var(--accent2); outline-offset: 3px; }
+.orb i { position: absolute; inset: 0; border: 2px solid transparent; border-top-color: var(--accent);
+  border-bottom-color: var(--accent2); border-radius: 50%; animation: spin 6s linear infinite; }
+.orb i:nth-child(2) { inset: 6px; animation-direction: reverse; animation-duration: 4s; }
+.orb i:nth-child(3) { inset: 12px; animation-duration: 3s; }
+[data-state="thinking"] .orb i { animation-duration: .9s; }
+[data-state="listening"] .orb { box-shadow: 0 0 18px var(--accent); }
+[data-state="speaking"] .orb { animation: pulse .7s ease-in-out infinite alternate; }
+
+.hud-panel { display: none; font-size: 12px; color: var(--accent2); text-align: center; }
+.hud-panel > * { display: block; margin: 4px 0; }
+.hud-time { font-size: 22px; }
+[data-theme="hud"] .hud-panel { display: block; }
+[data-theme="hud"] .moon-ascii { display: none; }
+
+.reveal { animation: reveal .7s ease-out; }
+.mode-btn { transition: transform .15s; }
+@media (hover: hover) {
+  .mode-btn:hover { transform: scale(1.18); }
+  .mode-btn:hover + .mode-btn, .mode-btn:has(+ .mode-btn:hover) { transform: scale(1.08); }
+}
+
+.welcome { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 20px; border: 0; background: #05080d;
+  color: #5ee7ff; letter-spacing: 6px; --accent: #22d3ee; --accent2: #a5f3fc; }
+.welcome .orb { width: 120px; height: 120px; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { to { transform: scale(1.15); } }
+@keyframes reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .orb, .orb i, .reveal { animation: none !important; }
+  .mode-btn { transform: none !important; }
+}

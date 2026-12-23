@@ -1,0 +1,152 @@
+/* ---------- Lock orb inside the chat panel ---------- */
+.main {
+  position: relative;
+  overflow: hidden;
+}
+
+/* ---------- Root Background Orb ---------- */
+#bg-orb {
+  --accent: #00f0ff;   /* Primary cyan HUD glow */
+  --accent2: #fbbf24;  /* Secondary gold ticks/highlights */
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 62vmin;
+  height: 62vmin;
+  transform: translate(-50%, -50%) scale(1);
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  opacity: 0.58;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+  will-change: transform, opacity;
+}
+
+/* Show only in HUD theme */
+html:not([data-theme="hud"]) #bg-orb {
+  display: none;
+}
+
+/* Keep chat UI above the orb */
+.header,
+.modes-bar,
+#chat-box,
+.input-area {
+  position: relative;
+  z-index: 1;
+}
+
+/* Ambient radial glow behind the SVG */
+.orb-glow {
+  position: absolute;
+  inset: -15%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(0, 240, 255, 0.38) 0%,
+    rgba(0, 240, 255, 0.14) 36%,
+    transparent 68%
+  );
+  opacity: 0.9;
+  transform: scale(0.95);
+  will-change: transform, opacity;
+}
+
+/* Static glow on SVG lines (smooth on phones since it is not animated) */
+#bg-orb svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.65));
+}
+
+/* Center all rotating SVG groups reliably across browsers */
+.orb-layer {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+/* ---------- Base Animations (GPU-only: transform & opacity) ---------- */
+@keyframes orb-spin-cw {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orb-spin-ccw {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(0.95); opacity: 0.55; }
+  50%      { transform: scale(1.06); opacity: 0.95; }
+}
+
+@keyframes orb-speak-core {
+  0%, 100% { transform: scale(0.92); opacity: 0.6; }
+  20%      { transform: scale(1.18); opacity: 1; }
+  40%      { transform: scale(1.0);  opacity: 0.72; }
+  65%      { transform: scale(1.24); opacity: 1; }
+  85%      { transform: scale(0.98); opacity: 0.68; }
+}
+
+@keyframes orb-speak-ring {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50%      { transform: scale(1.045) rotate(180deg); }
+}
+
+/* ---------- State: idle (slow & calm) ---------- */
+#bg-orb[data-state="idle"] .ring-outer { animation: orb-spin-cw 48s linear infinite; }
+#bg-orb[data-state="idle"] .ring-ticks { animation: orb-spin-ccw 64s linear infinite; }
+#bg-orb[data-state="idle"] .ring-arcs  { animation: orb-spin-cw 30s linear infinite; }
+#bg-orb[data-state="idle"] .ring-inner { animation: orb-spin-ccw 22s linear infinite; }
+#bg-orb[data-state="idle"] .core-pulse { animation: orb-breathe 4.5s ease-in-out infinite; }
+#bg-orb[data-state="idle"] .orb-glow   { animation: orb-breathe 5s ease-in-out infinite; }
+
+/* ---------- State: listening (glows & expands) ---------- */
+#bg-orb[data-state="listening"] {
+  opacity: 0.78;
+  transform: translate(-50%, -50%) scale(1.08);
+}
+#bg-orb[data-state="listening"] .ring-outer { animation: orb-spin-cw 28s linear infinite; }
+#bg-orb[data-state="listening"] .ring-ticks { animation: orb-spin-ccw 38s linear infinite; }
+#bg-orb[data-state="listening"] .ring-arcs  { animation: orb-spin-cw 18s linear infinite; }
+#bg-orb[data-state="listening"] .ring-inner { animation: orb-spin-ccw 12s linear infinite; }
+#bg-orb[data-state="listening"] .core-pulse { animation: orb-breathe 1.6s ease-in-out infinite; }
+#bg-orb[data-state="listening"] .orb-glow   { animation: orb-breathe 1.8s ease-in-out infinite; }
+
+/* ---------- State: thinking (fast spin) ---------- */
+#bg-orb[data-state="thinking"] {
+  opacity: 0.70;
+  transform: translate(-50%, -50%) scale(0.98);
+}
+#bg-orb[data-state="thinking"] .ring-outer { animation: orb-spin-cw 6s linear infinite; }
+#bg-orb[data-state="thinking"] .ring-ticks { animation: orb-spin-ccw 9s linear infinite; }
+#bg-orb[data-state="thinking"] .ring-arcs  { animation: orb-spin-cw 3.6s linear infinite; }
+#bg-orb[data-state="thinking"] .ring-inner { animation: orb-spin-ccw 2.4s linear infinite; }
+#bg-orb[data-state="thinking"] .core-pulse { animation: orb-breathe 0.9s ease-in-out infinite; }
+#bg-orb[data-state="thinking"] .orb-glow   { animation: orb-breathe 1.2s ease-in-out infinite; }
+
+/* ---------- State: speaking (rhythmic pulse) ---------- */
+#bg-orb[data-state="speaking"] {
+  opacity: 0.75;
+  transform: translate(-50%, -50%) scale(1.03);
+}
+#bg-orb[data-state="speaking"] .ring-outer { animation: orb-spin-cw 32s linear infinite; }
+#bg-orb[data-state="speaking"] .ring-ticks { animation: orb-spin-ccw 44s linear infinite; }
+#bg-orb[data-state="speaking"] .ring-arcs  { animation: orb-speak-ring 2.6s ease-in-out infinite; }
+#bg-orb[data-state="speaking"] .ring-inner { animation: orb-spin-ccw 10s linear infinite; }
+#bg-orb[data-state="speaking"] .core-pulse { animation: orb-speak-core 1.2s ease-in-out infinite; }
+#bg-orb[data-state="speaking"] .orb-glow   { animation: orb-speak-core 1.2s ease-in-out infinite; }
+
+/* ---------- Respect Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #bg-orb,
+  #bg-orb .orb-glow,
+  #bg-orb .orb-layer {
+    animation: none !important;
+    transition: none !important;
+  }
+}
